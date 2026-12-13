@@ -75,83 +75,80 @@ public sealed class WorkflowEngine
         return new WorkflowRegistrationBuilder(registration);
     }
 
-    public void Initialize(IServiceCollection services)
-    {
-        if (_initialized)
-        {
-            return;
-        }
+  public void Initialize(IServiceCollection services)
+  {
+      if (_initialized)
+      {
+          return;
+      }
 
-        // 1. Instantiate all workflows in dependency order.
-        //    Constructors are parameterless (or only receive WorkflowInitializationScope).
-        //    No service resolution happens here.
-        var visiting = new HashSet<WorkflowKey>();
-        var orderedWorkflows = new List<WorkflowResource>();
+      // 1. Instantiate all workflows in dependency order.
+      //    Constructors are parameterless (or only receive WorkflowInitializationScope).
+      //    No service resolution happens here.
+      var visiting = new HashSet<WorkflowKey>();
+      var orderedWorkflows = new List<WorkflowResource>();
 
-        foreach (var key in _registrations.Keys)
-        {
-            ResolveWorkflow(key, visiting, orderedWorkflows);
-        }
+      foreach (var key in _registrations.Keys)
+      {
+          ResolveWorkflow(key, visiting, orderedWorkflows);
+      }
 
-        // 2. Wire Aspire WaitFor edges + parent relationships
-        foreach (var (key, registration) in _registrations)
-        {
-            var workflow = _workflowInstances[key];
+      // 2. Wire workflow dependency edges + parent relationships
+      //    (Do not add Aspire WaitFor on WorkflowResource itself, as non-AutoStart
+      //     workflows are started on-demand by RunStartPipelineAsync.)
+      foreach (var (key, registration) in _registrations)
+      {
+          var workflow = _workflowInstances[key];
 
-            foreach (var depKey in registration.Dependencies.Distinct())
-            {
-                var upstream = _workflowInstances[depKey];
-                workflow.ResourceBuilder.WaitFor(upstream.ResourceBuilder);
-                workflow.AddDependency(upstream);
-            }
+          foreach (var depKey in registration.Dependencies.Distinct())
+          {
+              var upstream = _workflowInstances[depKey];
+              workflow.AddDependency(upstream);
+          }
 
-            foreach (var childKey in registration.Children.Distinct())
-            {
-                var child = _workflowInstances[childKey];
-                child.ResourceBuilder.WithParentRelationship(workflow);
-            }
-        }
+          foreach (var childKey in registration.Children.Distinct())
+          {
+              var child = _workflowInstances[childKey];
+              child.ResourceBuilder.WithParentRelationship(workflow);
+          }
+      }
 
-        // 3. Structural Configure() – no DI services allowed here
-        foreach (var workflow in orderedWorkflows)
-        {
-            workflow.Configure();
+      // 3. Structural Configure() – no DI services allowed here
+      foreach (var workflow in orderedWorkflows)
+      {
+          workflow.Configure();
 
-            var workflowType = workflow.GetType();
+          var workflowType = workflow.GetType();
 
-            if (workflow.ServiceKey is null)
-            {
-                services.AddSingleton(workflowType, workflow);
-                services.AddSingleton<WorkflowResource>(workflow);
-            }
-            else
-            {
-                services.AddKeyedSingleton(workflowType, workflow.ServiceKey, workflow);
-                services.AddKeyedSingleton<WorkflowResource>(workflow.ServiceKey, workflow);
-            }
-        }
+          if (workflow.ServiceKey is null)
+          {
+              services.AddSingleton(workflowType, workflow);
+              services.AddSingleton<WorkflowResource>(workflow);
+          }
+          else
+          {
+              services.AddKeyedSingleton(workflowType, workflow.ServiceKey, workflow);
+              services.AddKeyedSingleton<WorkflowResource>(workflow.ServiceKey, workflow);
+          }
+      }
 
-        services.AddSingleton(this);
+      services.AddSingleton(this);
 
-        // 4. Call ConfigureResources as early as possible after the real
-        //    IServiceProvider exists, but still before containers are created.
-        //    BeforeStartEvent is the correct point:
-        //    - builder.Build() has completed
-        //    - ValidateOnStart has already run
-        //    - Resource annotations can still be mutated
-        //    - DCP has not yet materialised the container specs
-        _builder.Eventing.Subscribe<BeforeStartEvent>((@event, cancellationToken) =>
-        {
-            foreach (var workflow in orderedWorkflows)
-            {
-                workflow.InvokeConfigureResources(@event.Services);
-            }
+      // 4. Attach IServiceProvider and call ConfigureResources as early as possible
+      //    after the real IServiceProvider exists, before containers are created.
+      _builder.Eventing.Subscribe<BeforeStartEvent>((@event, cancellationToken) =>
+      {
+          foreach (var workflow in orderedWorkflows)
+          {
+              workflow.AttachServices(@event.Services);
+              workflow.InvokeConfigureResources(@event.Services);
+          }
 
-            return Task.CompletedTask;
-        });
+          return Task.CompletedTask;
+      });
 
-        _initialized = true;
-    }
+      _initialized = true;
+  }
 
     private object ResolveDependency(
         Type targetType,

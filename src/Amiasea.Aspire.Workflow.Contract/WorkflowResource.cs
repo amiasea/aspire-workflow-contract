@@ -94,6 +94,11 @@ public abstract class WorkflowResource : Resource, IResourceWithWaitSupport
 
     internal void AddDependency(WorkflowResource dependency) => _dependencies.Add(dependency);
 
+    internal void AttachServices(IServiceProvider services)
+    {
+        _services = services ?? throw new ArgumentNullException(nameof(services));
+    }
+
     internal IResourceBuilder<WorkflowResource> RegisterWithBuilder()
     {
         if (_resourceBuilder is not null)
@@ -114,7 +119,7 @@ public abstract class WorkflowResource : Resource, IResourceWithWaitSupport
 
         _builder.Eventing.Subscribe<AfterResourcesCreatedEvent>((@event, cancellationToken) =>
         {
-            _services = @event.Services;
+            _services ??= @event.Services;
 
             if (Options.AutoStart)
             {
