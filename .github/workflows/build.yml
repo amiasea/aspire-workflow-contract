@@ -19,6 +19,7 @@ on:
 permissions:
   contents: read
   id-token: write
+  packages: read
 
 jobs:
   build:
@@ -36,7 +37,48 @@ jobs:
           dotnet-version: 11.0.x
           dotnet-quality: preview
 
+      - name: Sign in to Azure via OIDC
+        if: vars.USE_GITHUB_PACKAGES == 'true'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_ENTERPRISE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_INSTITUTIVE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_INSTITUTIVE_SUBSCRIPTION_ID }}
+
+      - name: Retrieve GitHub PAT and configure GitHub Packages source
+        if: vars.USE_GITHUB_PACKAGES == 'true'
+        env:
+          KEY_VAULT_NAME: ${{ vars.INSTITUTIVE_KEY_VAULT_NAME }}
+          KEY_VAULT_URI: ${{ vars.INSTITUTIVE_KEY_VAULT_URI }}
+          PAT_VERSIONLESS_ID: ${{ vars.AMIASEA_GITHUB_PAT_VERSIONLESS_ID }}
+          GH_PACKAGES_URL: https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$PAT_VERSIONLESS_ID" == https://* ]]; then
+            GH_PAT=$(az keyvault secret show --id "$PAT_VERSIONLESS_ID" --query value -o tsv)
+          else
+            GH_PAT=$(az keyvault secret show --vault-name "$KEY_VAULT_NAME" --name "$PAT_VERSIONLESS_ID" --query value -o tsv)
+          fi
+
+          if [[ -z "$GH_PAT" ]]; then
+            echo "::error::Failed to retrieve GitHub PAT from Key Vault (${KEY_VAULT_URI})."
+            exit 1
+          fi
+
+          echo "::add-mask::$GH_PAT"
+          echo "GH_PACKAGES_PAT=$GH_PAT" >> "$GITHUB_ENV"
+
+          dotnet nuget remove source github >/dev/null 2>&1 || true
+          dotnet nuget add source "$GH_PACKAGES_URL" \
+            --name github \
+            --username "${{ github.actor }}" \
+            --password "$GH_PAT" \
+            --store-password-in-clear-text
+
       - name: Validate CodeArtifact endpoint
+        if: vars.USE_GITHUB_PACKAGES != 'true'
         id: repository
         env:
           NUGET_URL: ${{ inputs.codeartifact-nuget-url }}
@@ -52,6 +94,7 @@ jobs:
           echo "name=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
 
       - name: Configure AWS credentials through OIDC
+        if: vars.USE_GITHUB_PACKAGES != 'true'
         uses: aws-actions/configure-aws-credentials@v6.3.0
         with:
           role-to-assume: ${{ inputs.restore-role-arn }}
@@ -59,6 +102,7 @@ jobs:
           allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
 
       - name: Configure CodeArtifact NuGet source
+        if: vars.USE_GITHUB_PACKAGES != 'true'
         env:
           REPOSITORY: ${{ steps.repository.outputs.name }}
         shell: bash

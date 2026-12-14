@@ -61,6 +61,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
     uses: ./.github/workflows/build.yml
     with:
       package-version: ${{ format('0.0.0-pr.{0}', github.run_number) }}
@@ -72,6 +73,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
     uses: ./.github/workflows/build.yml
     with:
       package-version: ${{ format('0.0.0-development.{0}', github.run_number) }}
@@ -84,6 +86,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
     uses: ./.github/workflows/build.yml
     with:
       package-version: ${{ needs.validate-tag.outputs.version }}
@@ -98,6 +101,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: write
     uses: ./.github/workflows/publish.yml
     with:
       codeartifact-nuget-url: ${{ vars.AWS_CODEARTIFACT_ENTERPRISE_NUGET_REPOSITORY_URL }}
