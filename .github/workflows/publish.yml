@@ -34,7 +34,7 @@ jobs:
         if: vars.USE_GITHUB_PACKAGES == 'true'
         uses: azure/login@v3
         with:
-          client-id: ${{ vars.AZURE_ENTERPRISE_CLIENT_ID }}
+          client-id: ${{ vars.AZURE_ENTERPRISE_WILDCARD_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_INSTITUTIVE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_INSTITUTIVE_SUBSCRIPTION_ID }}
 
