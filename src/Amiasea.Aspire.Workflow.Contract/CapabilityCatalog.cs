@@ -14,6 +14,7 @@ public sealed class CapabilityCatalog
   public IReadOnlyList<string> ApiReferences { get; }
   public IReadOnlyList<string> ClientReferences { get; }
   public IReadOnlyList<string> UiReferences { get; }
+  public IReadOnlyList<string> WorkerReferences { get; }
   public IReadOnlyList<string> MigrationReferences { get; }
   public IReadOnlyList<string> SeedReferences { get; }
   public IReadOnlyDictionary<string, string> ClientProjectDirectoriesByCapability { get; }
@@ -21,6 +22,7 @@ public sealed class CapabilityCatalog
   public string ApiReferenceList => string.Join(';', ApiReferences);
   public string ClientReferenceList => string.Join(';', ClientReferences);
   public string UiReferenceList => string.Join(';', UiReferences);
+  public string WorkerReferenceList => string.Join(';', WorkerReferences);
   public string MigrationReferenceList => string.Join(';', MigrationReferences);
   public string SeedReferenceList => string.Join(';', SeedReferences);
 
@@ -38,6 +40,7 @@ public sealed class CapabilityCatalog
     var api = new List<string>();
     var client = new List<string>();
     var ui = new List<string>();
+    var worker = new List<string>();
     var migration = new List<string>();
     var seed = new List<string>();
     var clientDirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -60,7 +63,7 @@ public sealed class CapabilityCatalog
 
         foreach (var slnxPath in fullSolutionPaths)
         {
-          LoadSolutionFile(slnxPath, CapabilitiesHostRoot, filter, api, client, ui, migration, seed, clientDirs);
+          LoadSolutionFile(slnxPath, CapabilitiesHostRoot, filter, api, client, ui, worker, migration, seed, clientDirs);
         }
         break;
 
@@ -70,7 +73,7 @@ public sealed class CapabilityCatalog
         CapabilitiesHostRoot = Path.GetDirectoryName(fullFilePath)
             ?? throw new InvalidOperationException($"Could not determine root directory for '{fullFilePath}'.");
 
-        LoadLockFile(fullFilePath, filter, api, client, ui, migration, seed);
+        LoadLockFile(fullFilePath, filter, api, client, ui, worker, migration, seed);
         break;
 
       default:
@@ -80,6 +83,7 @@ public sealed class CapabilityCatalog
     ApiReferences = api;
     ClientReferences = client;
     UiReferences = ui;
+    WorkerReferences = worker;
     MigrationReferences = migration;
     SeedReferences = seed;
     ClientProjectDirectoriesByCapability = clientDirs;
@@ -115,6 +119,7 @@ public sealed class CapabilityCatalog
       List<string> api,
       List<string> client,
       List<string> ui,
+      List<string> worker,
       List<string> migration,
       List<string> seed,
       Dictionary<string, string> clientDirs)
@@ -180,6 +185,9 @@ public sealed class CapabilityCatalog
           case "ui":
             ui.Add(containerPath);
             break;
+          case "worker":
+            worker.Add(containerPath);
+            break;
           case "migration":
             migration.Add(containerPath);
             break;
@@ -197,6 +205,7 @@ public sealed class CapabilityCatalog
       List<string> api,
       List<string> client,
       List<string> ui,
+      List<string> worker,
       List<string> migration,
       List<string> seed)
   {
@@ -220,6 +229,7 @@ public sealed class CapabilityCatalog
       AddIfPresent(api, roles.Api);
       AddIfPresent(client, roles.Client);
       AddIfPresent(ui, roles.Ui);
+      AddIfPresent(worker, roles.Worker);
       AddIfPresent(migration, roles.Migration);
       AddIfPresent(seed, roles.Seed);
     }
@@ -240,6 +250,7 @@ public sealed class CapabilityCatalog
       string? Api,
       string? Client,
       string? Ui,
+      string? Worker,
       string? Migration,
       string? Seed);
 }
