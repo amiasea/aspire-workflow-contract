@@ -97,4 +97,3 @@ jobs:
       id-token: write
       packages: write
     uses: ./.github/workflows/publish.yml
-    with:
