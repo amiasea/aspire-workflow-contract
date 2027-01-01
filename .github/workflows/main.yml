@@ -65,8 +65,6 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       package-version: ${{ format('0.0.0-pr.{0}', github.run_number) }}
-      restore-role-arn: ${{ vars.ENTERPRISE_RESTORER_PULL_REQUEST_ROLE_ARN }}
-      codeartifact-nuget-url: ${{ vars.AWS_CODEARTIFACT_ENTERPRISE_NUGET_REPOSITORY_URL }}
 
   build-development:
     if: github.ref == 'refs/heads/development'
@@ -77,8 +75,6 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       package-version: ${{ format('0.0.0-development.{0}', github.run_number) }}
-      restore-role-arn: ${{ vars.ENTERPRISE_RESTORER_BRANCH_ROLE_ARN }}
-      codeartifact-nuget-url: ${{ vars.AWS_CODEARTIFACT_ENTERPRISE_NUGET_REPOSITORY_URL }}
 
   build-release:
     if: startsWith(github.ref, 'refs/tags/') && needs.validate-tag.result == 'success'
@@ -90,8 +86,6 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       package-version: ${{ needs.validate-tag.outputs.version }}
-      restore-role-arn: ${{ vars.ENTERPRISE_RESTORER_TAG_ROLE_ARN }}
-      codeartifact-nuget-url: ${{ vars.AWS_CODEARTIFACT_ENTERPRISE_NUGET_REPOSITORY_URL }}
 
   publish:
     if: startsWith(github.ref, 'refs/tags/') && needs.validate-tag.result == 'success'
@@ -104,4 +98,3 @@ jobs:
       packages: write
     uses: ./.github/workflows/publish.yml
     with:
-      codeartifact-nuget-url: ${{ vars.AWS_CODEARTIFACT_ENTERPRISE_NUGET_REPOSITORY_URL }}

@@ -159,8 +159,7 @@ Configuration (via IOptions<CapabilityCatalogOptions>):JSON{
 ApiReferences, ClientReferences, UiReferences, WorkerReferences, MigrationReferences, SeedReferences
 Convenience semicolon-joined strings (ApiReferenceList, etc.)
 ClientProjectDirectoriesByCapability for host-side paths
-Typical use is inside ConfigureResources when you need to mount or reference capability projects inside containers.Helper extensionsC#// Bind a NuGet.Config into a container at the conventional path
-container.WithNuGetConfig("/path/on/host/NuGet.Config");Project layoutTextsrc/
+Typical use is inside ConfigureResources when you need to mount or reference capability projects inside containers.Helper extensionsC#// Containers that restore NuGet packages receive the token via NUGET_AUTH_TOKENProject layoutTextsrc/
 └── Amiasea.Aspire.Workflow.Contract/
     ├── Amiasea.Aspire.Workflow.Contract.csproj
     ├── WorkflowEngine.cs

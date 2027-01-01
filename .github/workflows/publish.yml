@@ -2,11 +2,6 @@ name: Publish Aspire Contract NuGet Package
 
 on:
   workflow_call:
-    inputs:
-      codeartifact-nuget-url:
-        description: CodeArtifact NuGet endpoint for this repository
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -31,7 +26,6 @@ jobs:
           dotnet-quality: preview
 
       - name: Sign in to Azure via OIDC
-        if: vars.USE_GITHUB_PACKAGES == 'true'
         uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_ENTERPRISE_TAG_WILDCARD_CLIENT_ID }}
@@ -39,7 +33,6 @@ jobs:
           subscription-id: ${{ vars.AZURE_INSTITUTIVE_SUBSCRIPTION_ID }}
 
       - name: Publish package to GitHub Packages
-        if: vars.USE_GITHUB_PACKAGES == 'true'
         env:
           KEY_VAULT_NAME: ${{ vars.INSTITUTIVE_KEY_VAULT_NAME }}
           KEY_VAULT_URI: ${{ vars.INSTITUTIVE_KEY_VAULT_URI }}
@@ -75,61 +68,3 @@ jobs:
             --api-key "$GH_PAT" \
             --skip-duplicate
 
-      - name: Validate CodeArtifact endpoint
-        if: vars.USE_GITHUB_PACKAGES != 'true'
-        id: repository
-        env:
-          NUGET_URL: ${{ inputs.codeartifact-nuget-url }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [[ ! "$NUGET_URL" =~ ^https://[^/]+/nuget/([a-z0-9][a-z0-9-]*)/v3/index\.json$ ]]; then
-            echo "::error::Invalid CodeArtifact NuGet endpoint."
-            exit 1
-          fi
-
-          echo "name=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
-
-      - name: Configure AWS credentials through OIDC
-        if: vars.USE_GITHUB_PACKAGES != 'true'
-        uses: aws-actions/configure-aws-credentials@v6.3.0
-        with:
-          role-to-assume: ${{ vars.ENTERPRISE_PUBLISHER_TAG_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
-
-      - name: Configure CodeArtifact NuGet source
-        if: vars.USE_GITHUB_PACKAGES != 'true'
-        env:
-          REPOSITORY: ${{ steps.repository.outputs.name }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          aws codeartifact login \
-            --tool dotnet \
-            --domain "${{ vars.AWS_CODEARTIFACT_DOMAIN }}" \
-            --domain-owner "${{ vars.AWS_ACCOUNT_ID }}" \
-            --repository "$REPOSITORY" \
-            --region "${{ vars.AWS_REGION }}"
-
-      - name: Publish package
-        if: vars.USE_GITHUB_PACKAGES != 'true'
-        env:
-          NUGET_URL: ${{ inputs.codeartifact-nuget-url }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          shopt -s nullglob
-          packages=(artifacts/*.nupkg)
-
-          if (( ${#packages[@]} == 0 )); then
-            echo "::error::No NuGet packages were downloaded."
-            exit 1
-          fi
-
-          dotnet nuget push "${packages[@]}" \
-            --source "$NUGET_URL" \
-            --skip-duplicate
