@@ -215,7 +215,6 @@ public sealed class WorkflowEngine
             else if (_registrations.ContainsKey(depKey))
             {
                 args[i] = ResolveDependency(param.ParameterType, paramKey, visiting, orderedWorkflows);
-                registration.Dependencies.Add(depKey);
             }
             else if (param.HasDefaultValue)
             {
